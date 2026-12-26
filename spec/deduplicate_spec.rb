@@ -174,6 +174,73 @@ RSpec.describe 'deduplicate' do
     expect(Dir.children(media).size).to eq(2)
   end
 
+  describe 'its arguments' do
+    before { %w[a b].each { |name| write(name, 'same') } }
+
+    let(:file) { settings({ 'directories' => [media] }.to_yaml) }
+
+    def expect_usage(*arguments, env: {})
+      env = { 'XDG_CACHE_HOME' => cache_home }.merge(env)
+      output, status = Open3.capture2e(env, RbConfig.ruby, program, *arguments, chdir: base)
+      expect(status.exitstatus).to eq(1)
+      expect(output).to include('Usage: deduplicate [options] <yaml_file>')
+      expect(Dir.children(media)).to contain_exactly('a', 'b')
+    end
+
+    it 'are refused when an option after the file would be ignored' do
+      expect_usage(file, '--dry-run', env: { 'POSIXLY_CORRECT' => '1' })
+    end
+
+    it 'are refused when there is no file, or more than one' do
+      expect_usage
+      expect_usage(file, file)
+    end
+  end
+
+  describe 'the lock' do
+    let(:lock_file) { File.join(cache_folder, 'lock') }
+
+    before { %w[a b].each { |name| write(name, 'same') } }
+
+    # The first run starts a second one just before its first delete.
+    it 'is held while a run deletes files' do
+      nested = File.join(base, 'nested.rb')
+      File.write(nested, <<~RUBY)
+        File.singleton_class.prepend(Module.new do
+          def unlink(path)
+            if path == ENV['WATCHED']
+              system({ 'RUBYOPT' => nil }, #{RbConfig.ruby.dump}, #{program.dump}, 'settings.yaml')
+              puts "second run: \#{$?.exitstatus}"
+              $stdout.flush
+            end
+            super
+          end
+        end)
+      RUBY
+
+      output = deduplicate(env: { 'RUBYOPT' => "-r#{nested}", 'WATCHED' => File.join(media, 'b') })
+
+      expect(output).to match(/\AAnother run is in progress\..*\nsecond run: 1\nDuplicate found/)
+      expect(Dir.children(media)).to eq(['a'])
+    end
+
+    it 'is private and is free again after a run' do
+      deduplicate('--dry-run')
+      expect(File.stat(lock_file).mode & 0o777).to eq(0o600)
+      expect(deduplicate).to include('Deleted')
+    end
+
+    it 'is refused when its file is a link' do
+      FileUtils.mkdir_p(cache_folder, mode: 0o700)
+      target = File.join(base, 'target')
+      File.symlink(target, lock_file)
+      output, status = run_with(settings({ 'directories' => [media] }.to_yaml))
+      expect(status.exitstatus).to eq(1)
+      expect(output).to include('Cannot use the cache folder')
+      expect(File.exist?(target)).to be false
+    end
+  end
+
   describe 'the cache folder' do
     def expect_refusal(reason)
       output, status = run_with(settings({ 'directories' => [media] }.to_yaml))

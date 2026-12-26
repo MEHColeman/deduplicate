@@ -72,6 +72,29 @@ RSpec.describe CacheManager do
     end
   end
 
+  describe 'the number of saves' do
+    def saves_during
+      count = 0
+      allow(File).to receive(:rename).and_wrap_original do |original, *paths|
+        count += 1
+        original.call(*paths)
+      end
+      yield
+      count
+    end
+
+    it 'grows more slowly than the cache' do
+      saves = saves_during { 200.times { |i| cache_manager.store("key#{i}", 'value') } }
+      expect(saves).to be_between(10, 40)
+    end
+
+    it 'does not count what an explicit save has written' do
+      cache_manager.store('key1', 'value1')
+      cache_manager.save_cache
+      expect(saves_during { cache_manager.store('key2', 'value2') }).to eq(0)
+    end
+  end
+
   describe '#fetch' do
     it 'retrieves a stored value' do
       cache_manager.store('key', 'value')

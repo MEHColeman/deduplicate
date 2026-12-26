@@ -38,10 +38,34 @@ Start with `--dry-run`. It prints what would be deleted and deletes nothing.
   a link to a folder.
 - Two names for one file are not duplicates of each other. This covers hard
   links and a folder that is listed twice.
-- Do not list one network share through two mounts. The system can show its
-  files as different files, and the tool cannot tell.
-- A file that cannot be read is reported and skipped.
-- Control characters in file names are printed in escaped form.
+- A file or folder that cannot be read is reported and skipped. The run goes on
+  with the rest.
+- Control characters and invisible characters in file names are printed in
+  escaped form.
+
+## Two mounts of the same files
+
+Do not list two mounts of the same files. Examples are a network share mounted
+twice, or a merged view (overlayfs, mergerfs, bindfs) and a folder that is part
+of it. The system can show one file there as two files on two devices.
+
+The tool keeps both when the devices differ and the change time and modification
+time are exactly the same. It then prints that they may be the same file through
+two mounts. A real copy has its own change time, so it is still deleted.
+
+The tool cannot detect every case. Some network and FUSE file systems round the
+times or make them up. The two times can then differ, and the only copy can be
+deleted.
+
+## One run at a time
+
+A run holds a lock in the cache folder. A second run stops with a message, also
+when it is a dry run. Two runs at once could each delete the copy that the other
+one keeps.
+
+The lock does not cover runs by two users, runs on two machines, or runs with
+different values of `XDG_CACHE_HOME`. Do not start those on the same files at
+the same time.
 
 ## Cache
 

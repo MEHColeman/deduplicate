@@ -5,7 +5,8 @@ a YAML config. Entry point is the `deduplicate` executable. The logic is in
 `lib/`:
 
 - `config_loader` reads the YAML file and refuses one of the wrong shape.
-- `cache_folder` finds the private cache folder and refuses an unsafe one.
+- `cache_folder` finds the private cache folder, refuses an unsafe one, and
+  holds the lock that lets only one run work at a time.
 - `cache_manager` reads and writes the hash cache.
 - `regular_file` opens regular files without following links.
 - `duplicate_file_cleaner` finds duplicates and deletes them.
@@ -27,5 +28,6 @@ This tool deletes files. Run it and its tests only in a container. `README.md`
 gives the podman command. The tests are RSpec, in `spec/`. They must never write
 to the real cache, so set `XDG_CACHE_HOME` to a temporary folder.
 
-Standard docs: `README.md` (what, install, run), `docs/TODO.md` (task list),
-`docs/journal/` (session journal, one file per entry).
+Standard docs: `README.md` (what, install, run) and `docs/journal/`
+(session journal, one file per entry). Tasks are the GitHub issues of this
+project.

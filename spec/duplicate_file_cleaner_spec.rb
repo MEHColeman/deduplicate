@@ -196,8 +196,8 @@ RSpec.describe DuplicateFileCleaner do
       count
     end
 
-    # Runs the block once, just before the two files are compared.
-    def before_compare(&change)
+    # Runs the block once, just after the two files are compared.
+    def after_compare(&change)
       allow(FileUtils).to receive(:compare_stream).and_wrap_original do |original, *files|
         original.call(*files).tap { change&.call }.tap { change = nil }
       end
@@ -294,7 +294,7 @@ RSpec.describe DuplicateFileCleaner do
     it 'keeps a file that changes after the comparison' do
       write('a', 'same')
       write('b', 'same')
-      before_compare { write('b', 'other') }
+      after_compare { write('b', 'other') }
       expect { clean }.to output(/Kept: /).to_stdout
       expect(File.read(path('b'))).to eq('other')
     end
@@ -302,7 +302,7 @@ RSpec.describe DuplicateFileCleaner do
     it 'keeps a file when the kept copy vanishes after the comparison' do
       write('a', 'same')
       write('b', 'same')
-      before_compare { File.unlink(path('a')) }
+      after_compare { File.unlink(path('a')) }
       expect { clean }.to output(/Cannot compare /).to_stdout
       expect(Dir.children(folder)).to eq(['b'])
     end
@@ -310,7 +310,7 @@ RSpec.describe DuplicateFileCleaner do
     it 'keeps a file when the kept copy is replaced by a link to it' do
       write('a', 'same')
       write('b', 'same')
-      before_compare do
+      after_compare do
         File.unlink(path('a'))
         File.symlink(path('b'), path('a'))
       end
@@ -405,6 +405,127 @@ RSpec.describe DuplicateFileCleaner do
       expect { clean }.to output(/\\xFF/).to_stdout
       expect(Dir.children(folder).size).to eq(1)
       expect(CacheManager.new(cache_file).cache.size).to eq(1)
+    end
+
+    it 'escapes invisible and direction-changing characters' do
+      write("a\u202Eb\u200B", 'same')
+      write("b\u202Eb\u200B", 'same')
+      expect { clean }.to output(
+        satisfy { |text| text.match?(/\\u\{?202E\}?b\\u\{?200B/) && !text.match?(/\p{Cf}/) }
+      ).to_stdout
+    end
+
+    it 'keeps a file that was replaced between two visits to it' do
+      write('a', 'same')
+      visits = Enumerator.new do |folders|
+        folders << folder
+        write('new', 'same')
+        File.rename(path('new'), path('a'))
+        folders << folder
+      end
+      expect { clean(visits) }.to output(/are the same file$/).to_stdout
+      expect(Dir.children(folder)).to eq(['a'])
+    end
+
+    it 'deletes before it prints' do
+      write('a', 'same')
+      write('b', 'same')
+      printed = nil
+      allow(File).to receive(:unlink).and_call_original
+      allow(File).to receive(:unlink).with(path('b')).and_wrap_original do |original, file|
+        printed = $stdout.string.dup
+        original.call(file)
+      end
+      expect { clean }.to output(/Deleted/).to_stdout
+      expect(printed).to eq('')
+    end
+
+    it 'does not cache the hash of a file that changes while it is read' do
+      write('a', 'same')
+      allow(RegularFile).to receive(:each_chunk).and_wrap_original do |original, io, &block|
+        original.call(io, &block)
+        write('a', 'longer')
+      end
+      cleaner.file_hash(path('a'))
+      expect(cache_manager.fetch(path('a'))).to be_nil
+    end
+
+    describe 'folders that cannot be read' do
+      before do
+        Dir.mkdir(path('bad'))
+        Dir.mkdir(path('good'))
+        write('good/a', 'same')
+        write('good/b', 'same')
+      end
+
+      def expect_report(directories, message)
+        expect { clean(directories) }
+          .to output(satisfy { |text| text.scan('Skipped').size == 1 && text.include?(message) }).to_stdout
+        expect(Dir.children(path('good'))).to eq(['a'])
+      end
+
+      # Find passes over the first error without a word, and raises the second.
+      [Errno::EACCES, Errno::EIO].each do |error|
+        it "reports #{error}, and goes on" do
+          [:children, :each_child].each do |reader|
+            allow(Dir).to receive(reader).and_call_original
+            allow(Dir).to receive(reader).with(path('bad'), any_args).and_raise(error)
+          end
+          expect_report([folder], %(Skipped "#{path('bad')}": #{error.new.message}))
+          # The clean-up of the spec reads the folder too.
+          [:children, :each_child].each { |reader| allow(Dir).to receive(reader).and_call_original }
+        end
+      end
+
+      it 'reports a listed folder that is a broken link, and goes on' do
+        File.symlink(path('none'), path("li\e[31mnk"))
+        expect_report([path("li\e[31mnk"), path('good')], %q(li\e[31mnk": No such file))
+      end
+
+      it 'gives the real reason for a listed link that leads to itself' do
+        File.symlink(path('loop'), path('loop'))
+        expect_report([path('loop'), path('good')], Errno::ELOOP.new.message)
+      end
+
+      it 'reports a listed folder that vanishes, and goes on' do
+        allow(Find).to receive(:find).and_call_original
+        allow(Find).to receive(:find).with(path('bad')).and_raise(Errno::ENOENT)
+        expect_report([path('bad'), path('good')], %(Skipped "#{path('bad')}": No such file))
+      end
+    end
+
+    describe 'copies on two devices' do
+      before do
+        write('a', 'same')
+        FileUtils.cp(write('b', 'same'), path('a'), preserve: true)
+      end
+
+      # Shows b as a file on another device.
+      def move_to_other_device(ctime: nil)
+        inode = File.stat(path('b')).ino
+        allow(RegularFile::Details).to receive(:from).and_wrap_original do |original, stat|
+          details = original.call(stat)
+          next details unless stat.ino == inode
+
+          details.device += 1
+          details.ctime_ns = original.call(ctime).ctime_ns if ctime
+          details
+        end
+      end
+
+      it 'are kept when both times are equal, as for one file on two mounts' do
+        move_to_other_device(ctime: File.stat(path('a')))
+        expect { clean }.to output(/\AKept: .* may be the same file through two mounts\n\z/).to_stdout
+        expect(Dir.children(folder)).to contain_exactly('a', 'b')
+        expect(count_hashes { expect { clean }.to output.to_stdout }).to eq(0)
+      end
+
+      it 'are deleted when only the modification time is equal' do
+        expect(File.mtime(path('a'))).to eq(File.mtime(path('b')))
+        move_to_other_device
+        expect { clean }.to output(/Deleted/).to_stdout
+        expect(Dir.children(folder)).to eq(['a'])
+      end
     end
   end
 end

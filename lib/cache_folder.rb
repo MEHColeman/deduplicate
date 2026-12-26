@@ -6,11 +6,14 @@ class CacheFolder
   class Refused < StandardError; end
 
   FILE_NAME = 'hash_cache.json'
+  LOCK_NAME = 'lock'
+  LOCK_FLAGS = File::RDWR | File::CREAT | File::NOFOLLOW
   PRIVATE_MODE = 0o700
   WRITABLE_BY_OTHERS = 0o022
 
-  def self.cache_file
-    new(File.join(base_folder, 'deduplicate')).cache_file
+  # Holds the lock while the block runs, and gives it the path of the cache.
+  def self.with_lock(&block)
+    new(File.join(base_folder, 'deduplicate')).with_lock(&block)
   end
 
   # A relative XDG_CACHE_HOME is ignored, as the XDG standard asks. It would
@@ -27,16 +30,32 @@ class CacheFolder
     @folder = folder
   end
 
-  def cache_file
-    create
-    check
-    File.chmod(PRIVATE_MODE, @folder)
-    File.join(@folder, FILE_NAME)
+  # Two runs at once could each delete the copy that the other one keeps.
+  def with_lock
+    lock = take_lock
+    yield File.join(@folder, FILE_NAME)
+  ensure
+    lock&.close
+  end
+
+  private
+
+  def take_lock
+    prepare
+    lock = File.open(File.join(@folder, LOCK_NAME), LOCK_FLAGS, 0o600)
+    return lock if lock.flock(File::LOCK_EX | File::LOCK_NB)
+
+    lock.close
+    raise Refused, 'Another run is in progress. Start this one again when it has ended.'
   rescue SystemCallError => e
     refuse(Printable.reason(e))
   end
 
-  private
+  def prepare
+    create
+    check
+    File.chmod(PRIVATE_MODE, @folder)
+  end
 
   def create
     FileUtils.mkdir_p(File.dirname(@folder), mode: PRIVATE_MODE)
