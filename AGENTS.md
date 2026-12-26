@@ -1,12 +1,33 @@
 # deduplicate — agent instructions
 
-Ruby CLI that deletes duplicate files (by content hash) across directories
-listed in a YAML config. Entry point is the `deduplicate` executable; logic in
-`lib/` (cache_manager, config_loader, duplicate_file_cleaner); hash cache
-persists in `hash_cache.json` (large — do not read it whole).
+Ruby CLI that deletes duplicate files (by content) across directories listed in
+a YAML config. Entry point is the `deduplicate` executable. The logic is in
+`lib/`:
 
-Conventions: plain Ruby, stdlib only, no Gemfile; tests are RSpec in `spec/`
-(`rspec spec/`). This tool deletes files — prefer `--dry-run` when testing.
+- `config_loader` reads the YAML file and refuses one of the wrong shape.
+- `cache_folder` finds the private cache folder, refuses an unsafe one, and
+  holds the lock that lets only one run work at a time.
+- `cache_manager` reads and writes the hash cache.
+- `regular_file` opens regular files without following links.
+- `duplicate_file_cleaner` finds duplicates and deletes them.
+- `printable` escapes file names and error messages before they are printed.
 
-Standard docs: `README.md` (what/install/run), `docs/TODO.md` (task list),
-`docs/journal.md` (session journal).
+The hash cache is `${XDG_CACHE_HOME:-~/.cache}/deduplicate/hash_cache.json`. It
+can be large, so do not read it whole. A `hash_cache.json` in the project folder
+is from an older version and is not used.
+
+Conventions:
+
+- Plain Ruby, standard library only, no Gemfile. It must run on Ruby 3.0 or
+  later.
+- Print a file name only through `Printable`.
+- Compare a file byte by byte with the kept copy before each delete. Skip
+  symbolic links.
+
+This tool deletes files. Run it and its tests only in a container. `README.md`
+gives the podman command. The tests are RSpec, in `spec/`. They must never write
+to the real cache, so set `XDG_CACHE_HOME` to a temporary folder.
+
+Standard docs: `README.md` (what, install, run) and `docs/journal/`
+(session journal, one file per entry). Tasks are the GitHub issues of this
+project.
