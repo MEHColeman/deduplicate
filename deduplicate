@@ -1,13 +1,14 @@
 #!/usr/bin/env ruby
 
 require_relative 'lib/duplicate_file_cleaner'
+require_relative 'lib/cache_folder'
 require_relative 'lib/cache_manager'
 require_relative 'lib/config_loader'
 require 'optparse'
 
 options = {}
 OptionParser.new do |opts|
-  opts.banner = "Usage: depuplicate [options] <yaml_file>"
+  opts.banner = "Usage: deduplicate [options] <yaml_file>"
 
   opts.on("--dry-run", "Dry run mode. No files will be deleted.") do
     options[:dry_run] = true
@@ -24,14 +25,14 @@ if yaml_file.nil?
   exit 1
 end
 
-puts "Initializing Cache"
-cache_manager = CacheManager.new('hash_cache.json')
-
-puts "Loading directories"
 directories = ConfigLoader.load_directories_from_yaml(yaml_file)
 
-puts "Creating Cleaner"
-cleaner = DuplicateFileCleaner.new(cache_manager)
+begin
+  cache_manager = CacheManager.new(CacheFolder.cache_file)
+rescue CacheFolder::Refused => e
+  puts e.message
+  exit 1
+end
 
-puts "Deduplicating"
+cleaner = DuplicateFileCleaner.new(cache_manager)
 cleaner.process_duplicates(directories, options[:dry_run], options[:verbose])

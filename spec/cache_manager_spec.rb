@@ -18,6 +18,13 @@ RSpec.describe CacheManager do
       File.write(cache_file, { 'key' => 'value' }.to_json)
       expect(cache_manager.cache).to eq({ 'key' => 'value' })
     end
+
+    it 'counts a file that is not a JSON object as empty' do
+      ['', '{"key": ', '["key"]', '"key"', 'null', "{\"\xFF\": 1}"].each do |text|
+        File.binwrite(cache_file, text)
+        expect(CacheManager.new(cache_file).cache).to eq({})
+      end
+    end
   end
 
   describe '#save_cache' do
@@ -26,6 +33,31 @@ RSpec.describe CacheManager do
       cache_manager.save_cache # Explicitly call save_cache to ensure the file is written
       expect(File.exist?(cache_file)).to be true
       expect(JSON.parse(File.read(cache_file))).to eq({ 'key' => 'value' })
+    end
+  end
+
+  describe 'the saved file' do
+    it 'has mode 0600 and replaces the old file in one step' do
+      File.write(cache_file, '{}')
+      File.chmod(0o644, cache_file)
+      old_inode = File.stat(cache_file).ino
+      File.open(cache_file) do
+        cache_manager.save_cache
+        expect(File.stat(cache_file).ino).not_to eq(old_inode)
+      end
+      expect(File.stat(cache_file).mode & 0o777).to eq(0o600)
+      expect(Dir.glob('hash_cache*')).to be_empty
+    end
+
+    it 'holds a name that is not valid text' do
+      cache_manager.store("bad\xFF".b, 'value')
+      cache_manager.save_cache
+      expect(CacheManager.new(cache_file).fetch("bad\xFF")).to eq('value')
+    end
+
+    it 'is reported when it cannot be written' do
+      manager = CacheManager.new('no_such_folder/cache.json')
+      expect { manager.save_cache }.to output(/Cannot save the cache "no_such_folder/).to_stdout
     end
   end
 
