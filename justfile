@@ -4,7 +4,7 @@
 # Otherwise it runs this recipe again inside the project's development image
 # with podman: localhost/dev-<name>:current, <name> being the project's top
 # folder in lower case, or localhost/dev-default:current when that image does
-# not exist. Arguments go to the runner. Added by features-scaffold.
+# not exist. Arguments go to the runner.
 [positional-arguments]
 features *args:
     #!/usr/bin/env bash
