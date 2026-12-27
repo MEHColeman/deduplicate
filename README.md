@@ -10,7 +10,7 @@ identical files, the first one found is kept. Supports `--dry-run` and
 Requires Ruby 3.0 or later. It uses the standard library only, so there is no
 Gemfile.
 
-**Stack:** Ruby — the technology registry's option 1.
+**Stack:** Ruby, standard library only.
 
 ## Run
 

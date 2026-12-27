@@ -6,8 +6,12 @@
 #
 # Two stages: the first has the compiler and curl, the second takes only the
 # results. No flag on RUN or FROM, and no ADD from a URL.
+#
+# The base image is ruby:3.4.13-slim-bookworm, named by its digest. Every gem
+# that is installed is named with its version, dependencies first. Change the
+# versions together.
 
-FROM docker.io/library/ruby:3.4.13-slim-bookworm AS build
+FROM docker.io/library/ruby@sha256:1485de241ece6ca3bab3b2c89c5ada167037b49c2e0ffa69e444bd2edba9c97c AS build
 
 RUN set -eu; \
     apt-get update; \
@@ -36,10 +40,19 @@ RUN set -eu; \
     just --version
 
 RUN set -eu; \
-    gem install --no-document rspec -v 3.13.2; \
-    gem install --no-document cucumber -v 10.2.0
+    gem install --no-document --ignore-dependencies \
+      ffi:1.17.4 memoist3:1.0.0 multi_test:1.1.0 mini_mime:1.1.5 \
+      diff-lcs:1.6.2 builder:3.3.0 base64:0.3.0 logger:1.7.0 bigdecimal:3.1.8 \
+      sys-uname:1.5.1 \
+      cucumber-tag-expressions:8.1.0 cucumber-messages:27.2.0 cucumber-gherkin:31.0.0 \
+      cucumber-cucumber-expressions:19.0.1 cucumber-html-formatter:22.3.0 \
+      cucumber-ci-environment:10.0.1 cucumber-core:15.4.0 cucumber:10.2.0 \
+      rspec-support:3.13.8 rspec-core:3.13.7 rspec-expectations:3.13.6 \
+      rspec-mocks:3.13.9 rspec:3.13.2; \
+    cucumber --version; \
+    rspec --version
 
-FROM docker.io/library/ruby:3.4.13-slim-bookworm
+FROM docker.io/library/ruby@sha256:1485de241ece6ca3bab3b2c89c5ada167037b49c2e0ffa69e444bd2edba9c97c
 
 COPY --from=build /usr/local/bin/just /usr/local/bin/just
 COPY --from=build /usr/local/bundle /usr/local/bundle

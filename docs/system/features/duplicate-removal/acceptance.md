@@ -12,7 +12,8 @@ Each entry names the tests in `spec/` that check it.
 
 ## AC-8 — Verbose output shows each file (REQ-U-2)
 
-- Checked by running the tool with `--verbose` on two files in the check image. It printed a numbered line for each file. No test checks these lines.
+- Checked by running the tool with `--verbose` on two files in the check image. It printed a numbered line for each file.
+- `spec/duplicate_file_cleaner_spec.rb`, "escapes control characters in every printed name", fails when the verbose lines disappear. The wording and the number in "Processing file N" are not tested.
 
 ## AC-7 — The run says what it did (REQ-U-1)
 

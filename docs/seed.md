@@ -3,7 +3,7 @@
 A Ruby command-line tool that finds and deletes duplicate files across the
 folders listed in a YAML settings file. It deletes files.
 
-**Stack:** Ruby — the technology registry's option 1. Standard library only, no Gemfile.
+**Stack:** Ruby, standard library only, no Gemfile.
 
 ## Directory map
 
@@ -11,6 +11,7 @@ folders listed in a YAML settings file. It deletes files.
 |---|---|
 | `deduplicate` | The program: reads the arguments, takes the lock, runs the cleaner |
 | `lib/` | The classes the program uses |
+| `directories.yaml` | A committed settings file. `./deduplicate directories.yaml` deletes duplicates in the folders it lists |
 | `spec/` | The RSpec tests |
 | `features/` | The acceptance features that `just features` runs |
 | `containers/check/` | The image that `just check` runs in |

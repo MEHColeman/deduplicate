@@ -12,7 +12,7 @@ Each entry names the tests in `spec/` that check it.
 
 ## AC-13 — An unsafe cache folder is refused (REQ-F-9)
 
-- Checked by `spec/deduplicate_spec.rb`, "the cache folder". The case of another user's folder runs only as root, so `just check` skips it.
+- Checked by `spec/deduplicate_spec.rb`, "the cache folder". The case of another user's folder runs only as root. The check service does not run as root, so it skips the case. `just test` on a person's computer runs as root in the container, so the case runs there.
 
 ## AC-12 — A second run is refused (REQ-F-8)
 
