@@ -10,6 +10,8 @@ identical files, the first one found is kept. Supports `--dry-run` and
 Requires Ruby 3.0 or later. It uses the standard library only, so there is no
 Gemfile.
 
+**Stack:** Ruby — the technology registry's option 1.
+
 ## Run
 
 Write a YAML file that lists the folders to scan:
@@ -81,10 +83,12 @@ is a link, belongs to another user, or can be written by others.
 
 ## Tests
 
-The tests delete files, so run them in a container. This command copies the
-project into the container and changes nothing outside it:
+The tests delete files, so they run in a container. This builds the image from
+`containers/check/Containerfile` and runs the tests in a copy of the project:
 
 ```sh
-podman run --rm -v "$PWD:/src:ro" docker.io/library/ruby:3.4-slim sh -c \
-  'cp -r /src /tmp/work && cd /tmp/work && gem install rspec && rspec'
+just test
 ```
+
+`just check` also runs the acceptance features. It needs `cucumber` on the path
+or a development image, so it is mainly for the check of each pushed commit.
