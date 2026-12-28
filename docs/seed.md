@@ -44,6 +44,8 @@ folders listed in a YAML settings file. It deletes files.
 - `docs/system/features/` — requirements, stories, design and acceptance.
 - `docs/system/architecture.md`, `docs/system/context.md`,
   `docs/system/actors.md`, `docs/system/qualities.md`.
+- `docs/system/business/` — the charter, drivers, stakeholders, scope and strategy.
+- `docs/system/runbook.md`, `docs/record/test-results.md`, `CHANGELOG.md`.
 - Tasks are the GitHub issues of this project.
 
 ## Conventions
@@ -62,3 +64,4 @@ folders listed in a YAML settings file. It deletes files.
 | `UC`, `UC-S` | the `stories.md` of a feature | use cases and user stories |
 | `AC` | the `acceptance.md` of a feature | acceptance entries |
 | `DES` | the `design.md` of a feature | design decisions |
+| `DRV`, `STK`, `SCOPE`, `STRAT` | `docs/system/business/` | drivers, stakeholders, scope and strategy |

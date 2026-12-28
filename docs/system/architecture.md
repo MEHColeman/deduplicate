@@ -42,6 +42,18 @@ C4Container
 | `lib/regular_file.rb` | Opens regular files without following links | |
 | `lib/printable.rb` | Escapes names and messages before printing | |
 
+## Deployment view
+
+Everything runs on the user's computer. Nothing listens on a port, and nothing
+runs between two runs.
+
+| Part | Where it runs | What starts it |
+|---|---|---|
+| The program | The user's computer, from a clone of the repository, with Ruby 3.0 or later | The user, from a command line |
+| The hash cache and the lock | `${XDG_CACHE_HOME:-~/.cache}/deduplicate/` on the same computer | The program makes them |
+| The folders it scans | Any mounted disk or network share | The settings file names them |
+| The checks | A container built from `containers/check/Containerfile` | `just test`, or a pushed commit |
+
 ## Data flow
 
 1. The settings file gives the list of folders.

@@ -17,4 +17,4 @@
 
 ## Non-functional
 
-- **REQ-N-2** (should) — Two files on different devices with the same change time and modification time are kept, because they may be one file seen through two mounts. Some file systems round or make up these times, so not every case is detected. Serves: GOAL-1. Verified by: AC-10
+- **REQ-N-2** (should) — Two files on different devices with the same change time and modification time are kept, because they may be one file seen through two mounts. Some file systems round or make up these times, so not every case is detected. Serves: GOAL-1. Concern: quality goal 1. Verified by: AC-10
