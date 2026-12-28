@@ -1,5 +1,7 @@
 # deduplicate — agent instructions
 
+Read `docs/seed.md` first.
+
 Ruby CLI that deletes duplicate files (by content) across directories listed in
 a YAML config. Entry point is the `deduplicate` executable. The logic is in
 `lib/`:
@@ -24,10 +26,10 @@ Conventions:
 - Compare a file byte by byte with the kept copy before each delete. Skip
   symbolic links.
 
-This tool deletes files. Run it and its tests only in a container. `README.md`
-gives the podman command. The tests are RSpec, in `spec/`. They must never write
+This tool deletes files. Run it and its tests only in a container. `just test`
+builds the image and runs them. The tests are RSpec, in `spec/`. They must never write
 to the real cache, so set `XDG_CACHE_HOME` to a temporary folder.
 
-Standard docs: `README.md` (what, install, run) and `docs/journal/`
-(session journal, one file per entry). Tasks are the GitHub issues of this
-project.
+Standard docs: `README.md` (what, install, run), `docs/seed.md` (orientation),
+`docs/system/` (features, architecture, context) and `docs/record/journal/`
+(one file per entry). Tasks are the GitHub issues of this project.
